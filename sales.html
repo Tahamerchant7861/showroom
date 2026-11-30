@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETG Inputs · Ventes / Sales</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="card"><div class="owner">📋 Ventes / Sales</div>
+    <label class="f" for="day">Date</label><input class="f" id="day" type="date">
+    <div id="sum" style="margin-top:12px"></div></div>
+  <div class="card" style="overflow-x:auto"><table class="list" id="tbl"></table></div>
+  <button class="btn green" id="csv">⬇ Fichier SAP (Excel) / SAP file (Excel)</button>
+  <button class="btn wave" id="resend">🔄 Envoyer au fichier / Send to sheet</button>
+  <a class="btn dark" id="sheet" target="_blank" rel="noopener">📗 Ouvrir le fichier Google / Open Google Sheet</a>
+  <div class="msg" id="msg"></div>
+  <div class="sub">Ce téléphone garde une copie de ses ventes. / This phone keeps a copy of its own sales.</div>
+</div>
+<script>
+var C, day=document.getElementById('day'), d=new Date();
+day.value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+function rows(){return store().filter(function(x){return!day.value||x.date===day.value})}
+function draw(){
+  var r=rows(),tot=0,ht=0,tv=0;r.forEach(function(x){tot+=x.total;ht+=x.ht;tv+=x.tva});
+  document.getElementById('sum').innerHTML='<div class="pname">'+fmtN(tot,C&&C.currency)+'</div><div class="sub">'+r.length+' vente(s) · HT '+fmtN(ht)+' · TVA '+fmtN(tv)+'</div>';
+  document.getElementById('tbl').innerHTML='<tr><th>Heure</th><th>Produit</th><th>Qté</th><th>TTC</th><th>📗</th></tr>'+
+    (r.length?r.map(function(x){return'<tr><td>'+esc(x.time.slice(0,5))+'</td><td>'+esc(x.product)+'</td><td>'+x.qty+'</td><td>'+fmtN(x.total)+'</td><td>'+(x.sent?'✅':'⏳')+'</td></tr>'}).join(''):'<tr><td colspan="5" class="sub">Aucune vente / No sales</td></tr>');
+}
+document.getElementById('csv').onclick=function(){
+  var r=rows();var lines=[HEAD].concat(r.slice().reverse().map(saleRow)).map(function(a){return a.map(function(v){v=String(v);return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')});
+  var blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SAP_sales_'+(day.value||'all')+'.csv';document.body.appendChild(a);a.click();a.remove();
+};
+document.getElementById('resend').onclick=function(){
+  var m=document.getElementById('msg');
+  if(!C.recorderUrl){m.className='msg err';m.textContent='Fichier Google pas encore connecté / Google Sheet not connected yet';return}
+  m.className='msg';m.textContent='⏳ …';resendPending(C,function(n){m.className='msg okc';m.textContent='✅ '+n+' envoyée(s) / sent';draw()});
+};
+day.onchange=draw;
+loadConfig().then(function(c){C=c;var s=document.getElementById('sheet');if(c.sheetUrl)s.href=c.sheetUrl;else s.remove();draw()}).catch(function(){C={currency:'XOF'};draw()});
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+:root{--bg:#eef2f6;--card:#fff;--ink:#14213d;--muted:#5b6475;--line:#dde3ec;--chip:#e8ecf3;--wave:#1dc8ff;--wave-ink:#002b3a;--ok:#1f9d55;--bad:#d64545}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:460px;margin:0 auto;padding:16px}
+.card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:12px}
+.owner{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.pname{font-size:23px;font-weight:800;margin:6px 0 2px;line-height:1.2}
+.sub{color:var(--muted);font-size:13px}
+table.money{width:100%;border-collapse:collapse;margin-top:10px;font-size:16px}
+table.money td{padding:8px 0;border-bottom:1px solid var(--line)}
+td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.total td{font-size:24px;font-weight:800;border:none;padding-top:12px}
+.qty{display:flex;align-items:center;justify-content:space-between}
+.qty button{width:66px;height:66px;border-radius:50%;border:none;font-size:36px;font-weight:800;background:var(--chip);color:var(--ink)}
+.qty .n{font-size:42px;font-weight:800}
+.btn{display:block;width:100%;border:none;border-radius:14px;padding:18px;font-size:21px;font-weight:800;text-align:center;text-decoration:none;margin-bottom:10px;cursor:pointer}
+.wave{background:var(--wave);color:var(--wave-ink)}
+.dark{background:var(--wave-ink);color:#fff}
+.green{background:var(--ok);color:#fff}
+.red{background:#fff;color:var(--bad);border:2px solid var(--bad)}
+.wavepage{background:var(--wave);color:var(--wave-ink);border-radius:16px;padding:18px;text-align:center;margin-bottom:12px}
+.amt{font-size:36px;font-weight:800;margin:4px 0 10px}
+.center{text-align:center}
+.ghost{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:15px;padding:12px}
+#qr{display:flex;justify-content:center;margin:6px 0 10px;background:#fff;border-radius:12px;padding:12px}
+#qr img,#qr canvas{width:230px!important;height:230px!important}
+label.f{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+input.f{width:100%;font-size:20px;padding:12px;border:2px solid var(--line);border-radius:10px}
+.msg{font-weight:700;margin:8px 0}
+.err{color:var(--bad)} .okc{color:var(--ok)}
+.big{font-size:64px}
+table.list{width:100%;border-collapse:collapse;font-size:14px}
+table.list td,table.list th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+table.list th{font-size:12px;color:var(--muted)}

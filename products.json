@@ -4,6 +4,18 @@
   "tvaRate": 0.18,
   "waveLink": "https://pay.wave.com/m/M_ci_lvPaGyTLnf7P/c/ci/",
   "products": [
-    { "code": "AO001P25CI0001", "name": "GUMBOOT 1.5KGS", "pack": "1 pair", "price": 3000, "tva": true }
-  ]
+    {
+      "code": "AO001P25CI0001",
+      "name": "GUMBOOT 1.5KGS",
+      "pack": "1 pair",
+      "price": 3000,
+      "tva": true
+    }
+  ],
+  "shop": {
+    "code": "S01",
+    "name": "Showroom 1"
+  },
+  "recorderUrl": "",
+  "sheetUrl": "https://docs.google.com/spreadsheets/d/1S8jAeTGTd1_uoAtfWx4UEEfEWWIoGD4G_xVVq73lxJs/edit"
 }

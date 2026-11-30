@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ETG Inputs · Vente showroom</title>
+<title>ETG Inputs · Vente showroom (personnel)</title>
+<meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css">
 <script src="qrcode.min.js"></script>
 <script src="app.js"></script>
@@ -11,24 +12,39 @@
 <body>
 <div class="wrap" id="app"><div class="card sub">Chargement… / Loading…</div></div>
 <script>
+// STAFF ONLY: the showroom staff scans the label with their own phone. The customer never scans it.
+// Flow: PIN (once per phone) -> product + quantity -> Wave QR shown to the customer -> "Payment received" -> row in the sheet (YES).
 var C, P, SHOP, qty = 1, app = document.getElementById('app');
 function fmt(n){return fmtN(n,C.currency)}
 function waveUrl(t){return C.waveLink+'?amount='+Math.round(t)}
 function qp(k){return new URLSearchParams(location.search).get(k)}
+function lock(err){
+  app.innerHTML='<div class="card center"><div class="big">🔒</div><div class="pname">Personnel seulement<br>Staff only</div>'+
+  '<div class="sub">Entrez le PIN du showroom (une seule fois sur ce téléphone)<br>Enter the showroom PIN (only once on this phone)</div>'+
+  '<input class="f" id="pin" type="password" inputmode="numeric" autocomplete="off" style="font-size:28px;text-align:center;margin-top:10px">'+
+  '<div class="msg'+(err?' err':'')+'" id="msg">'+(err||'')+'</div></div><button class="btn green" id="ok">✅ OK</button>';
+  document.getElementById('ok').onclick=function(){
+    var pin=document.getElementById('pin').value.trim(),m=document.getElementById('msg');if(!pin)return;
+    m.className='msg';m.textContent='⏳ …';
+    sendSale(C,{id:'S-PINCHECK',action:'check'},pin,function(r){
+      if(r.ok||(r.error&&!/^(PIN|NETWORK|NO_RECORDER)$/.test(r.error))){setPin(pin);start()}
+      else lock(r.error==='PIN'?'❌ PIN incorrect / Wrong PIN':'❌ Pas de réseau, réessayez / No network, try again')});
+  };
+}
 function product(){
   var t=P.price*qty,s=splitTTC(t,P.tva,C.tvaRate);
-  app.innerHTML='<div class="card"><div class="owner">🏢 '+esc(C.owner)+' · 🏬 '+esc(SHOP)+'</div><div class="pname">'+esc(P.name)+'</div>'+
-  '<div class="sub">'+esc(P.pack||'')+' · Code '+esc(P.code)+'</div>'+
+  app.innerHTML='<div class="card"><div class="owner">👤 Personnel / Staff · 🏬 '+esc(SHOP)+'</div><div class="pname">'+esc(P.name)+'</div>'+
+  '<div class="sub">'+esc(P.pack||'')+' · Code '+esc(P.code)+' · '+esc(C.owner)+'</div>'+
   '<table class="money"><tr><td>Prix unitaire / Unit price</td><td class="r">'+fmt(P.price)+'</td></tr>'+
   '<tr><td>Montant HT / Excl. TVA</td><td class="r">'+fmt(s.ht)+'</td></tr>'+
   '<tr><td>'+(P.tva?'TVA 18%':'TVA (exonéré / exempt)')+'</td><td class="r">'+fmt(s.tva)+'</td></tr>'+
   '<tr class="total"><td>💰 TTC</td><td class="r">'+fmt(t)+'</td></tr></table></div>'+
   '<div class="card"><div class="sub">🔢 Quantité / Quantity</div><div class="qty"><button id="m" aria-label="moins">−</button><div class="n">'+qty+'</div><button id="pl" aria-label="plus">+</button></div></div>'+
-  '<button class="btn wave" id="pay">📱 PAYER / PAY · Wave</button>'+
-  '';
+  '<button class="btn wave" id="pay">📱 Montrer le QR Wave au client<br>Show Wave QR to customer</button>'+
+  '<a class="btn dark" href="sales.html">📋 Ventes du jour / Today\'s sales</a>';
   document.getElementById('m').onclick=function(){qty=Math.max(1,qty-1);product()};
   document.getElementById('pl').onclick=function(){qty=Math.min(999,qty+1);product()};
-  document.getElementById('pay').onclick=pay;
+  document.getElementById('pay').onclick=function(){wave(newSale(P.price*qty))};
   window.scrollTo(0,0);
 }
 function newSale(t){
@@ -38,50 +54,52 @@ function newSale(t){
     code:P.code,product:P.name,qty:qty,unit:P.price,total:t,ht:s.ht,tva:s.tva,waveId:'',owner:C.owner,sent:false,
     category:P.category||'',auom:P.auom||'EA',packConv:P.packConv||1,stdSize:P.stdSize||P.pack||'',client:(C.shops&&C.shops[SHOP]&&C.shops[SHOP].sapName)||SHOP};
 }
-// Customer pressed Pay: the sale goes to the shared sheet as TO CHECK, then Wave opens.
-function pay(){
-  var t=P.price*qty,sale=newSale(t),btn=document.getElementById('pay');
-  btn.disabled=true;btn.textContent='⏳ …';
-  sendSale(C,sale,'',function(r){if(r.ok)sale.sent=true;keep(sale);wave(sale)});
-}
+// The staff phone shows this screen to the customer, who scans it with the Wave app and pays.
 function wave(sale){
   var t=sale.total;
-  app.innerHTML='<div class="wavepage"><div style="font-weight:700">🌊 Payer avec Wave / Pay with Wave</div>'+
-  '<div class="amt">'+fmt(t)+'</div><div class="sub" style="color:#00435a">'+esc(sale.product)+' × '+sale.qty+' · '+esc(C.owner)+'</div>'+
-  '<a class="btn dark" style="margin-top:12px" href="'+waveUrl(t)+'">📱 Ouvrir Wave et payer / Open Wave and pay</a>'+
-  '<div class="sub" style="color:#00435a;margin-top:6px">Montant à payer / Amount to pay: <b>'+fmt(t)+'</b></div></div>'+
-  '<div class="card center"><div class="sub">📷 Autre téléphone ? Scannez / Other phone? Scan:</div><div id="qr"></div></div>'+
-  '<div class="card"><div class="sub">Réf. / Ref: '+esc(sale.id)+'</div>'+
-  '<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">👤 Personnel seulement / Staff only</summary>'+
-  '<label class="f" for="wid">ID transaction Wave / Wave transaction ID</label><input class="f" id="wid" autocomplete="off" placeholder="T_...">'+
-  '<label class="f" for="pin">🔑 PIN</label><input class="f" id="pin" type="password" inputmode="numeric" autocomplete="off" value="'+esc(getPin())+'">'+
-  '<div class="msg" id="msg"></div><button class="btn green" id="yes">✅ Paiement reçu / Payment received</button></details></div>';
+  app.innerHTML='<div class="wavepage"><div style="font-weight:700">🌊 Client : scannez avec Wave<br>Customer: scan with Wave</div>'+
+  '<div class="amt">'+fmt(t)+'</div><div class="sub" style="color:#00435a">'+esc(sale.product)+' × '+sale.qty+'</div></div>'+
+  '<div class="card center"><div id="qr"></div></div>'+
+  '<div class="card"><div class="sub">👤 Après le paiement / After payment</div>'+
+  '<label class="f" for="wid">ID transaction Wave (si visible) / Wave transaction ID (if shown)</label><input class="f" id="wid" autocomplete="off" placeholder="T_...">'+
+  '<div class="msg" id="msg"></div><button class="btn green" id="yes">✅ Paiement reçu / Payment received</button>'+
+  '<button class="btn dark" id="no" style="margin-top:8px">❌ Annuler / Cancel</button></div>';
   new QRCode(document.getElementById('qr'),{text:waveUrl(t),width:460,height:460,correctLevel:QRCode.CorrectLevel.M});
+  document.getElementById('no').onclick=product;
   document.getElementById('yes').onclick=function(){
-    var msg=document.getElementById('msg'),pin=document.getElementById('pin').value.trim();
-    if(!pin){msg.className='msg err';msg.textContent='Entrez le PIN / Enter the PIN';return}
-    var c={id:sale.id,action:'confirm',waveId:document.getElementById('wid').value.trim(),shop:'',date:'',time:'',code:'',product:'',qty:0,unit:0,total:0,ht:0,tva:0,owner:''};
-    sendSale(C,c,pin,function(r){
-      if(r.ok){setPin(pin);done(sale)}
-      else{msg.className='msg err';msg.textContent=r.error==='PIN'?'❌ PIN incorrect / Wrong PIN':'❌ Pas envoyé, réessayez / Not sent, try again'}});
+    var btn=this,msg=document.getElementById('msg');btn.disabled=true;msg.className='msg';msg.textContent='⏳ …';
+    sale.waveId=document.getElementById('wid').value.trim();
+    keep(sale);
+    sendSale(C,sale,getPin(),function(r){
+      if(r.ok){mark(sale.id);done(sale,true);return}
+      if(r.error==='PIN'){setPin('');lock('❌ PIN changé, entrez le nouveau / PIN changed, enter the new one');return}
+      done(sale,false);
+    });
   };
   window.scrollTo(0,0);
 }
 function keep(sale){var a=store();a.unshift(sale);saveStore(a)}
-function done(sale){
+function mark(id){var a=store();a.forEach(function(x){if(x.id===id)x.sent=true});saveStore(a)}
+function done(sale,ok){
   app.innerHTML='<div class="card center"><div class="big okc">✅</div><div class="pname okc">PAYÉ / PAID</div>'+
   '<div class="sub">'+esc(sale.product)+' × '+sale.qty+'</div><div style="font-size:30px;font-weight:800;margin:6px 0">'+fmt(sale.total)+'</div>'+
-  '<div class="msg okc">📗 Confirmé dans le fichier / Confirmed in the sales sheet</div><div class="sub">'+esc(sale.id)+'</div></div>'+
+  (ok?'<div class="msg okc">📗 Enregistré dans le fichier / Saved in the sales sheet</div>'
+     :'<div class="msg err">📵 Pas de réseau : gardé sur ce téléphone, envoi automatique plus tard<br>No network: kept on this phone, sent automatically later</div>')+
+  '<div class="sub">'+esc(sale.id)+'</div></div>'+
   '<button class="btn wave" id="again">➕ Nouvelle vente / New sale</button>';
   document.getElementById('again').onclick=function(){qty=1;product()};
+}
+function start(){
+  if(!getPin()){lock();return}
+  resendPending(C);
+  if(!P){app.innerHTML='<div class="card"><div class="msg err">Produit introuvable / Product not found</div></div><a class="btn dark" href="sales.html">📋 Ventes / Sales</a>';return}
+  product();
 }
 loadConfig().then(function(d){
   C=d;SHOP=qp('s')||(d.shop&&d.shop.code)||'S01';
   var c=qp('p')||decodeURIComponent(location.hash.slice(1)).replace(/^p-/,'');
   P=d.products.filter(function(x){return x.code===c})[0];
-  resendPending(C);
-  if(!P){app.innerHTML='<div class="card"><div class="msg err">Produit introuvable / Product not found</div><div class="sub">'+esc(c||'')+'</div></div><a class="btn dark" href="sales.html">📋 Ventes / Sales</a>';return}
-  product();
+  start();
 }).catch(function(){app.innerHTML='<div class="card msg err">Erreur réseau / Network error. Réessayez / Try again.</div>'});
 </script>
 </body>

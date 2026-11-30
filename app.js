@@ -28,9 +28,9 @@ function saleRow(x){return[x.shop,x.date,x.date.slice(0,7),x.code,x.product,x.qt
 // Retry sales that were saved on the phone but not yet in the sheet.
 function resendPending(cfg,done){
   var a=store(),todo=a.filter(function(x){return!x.sent});
-  if(!cfg.recorderUrl||!todo.length){done&&done(0);return}
+  if(!cfg.recorderUrl||!todo.length||!getPin()){done&&done(0);return}
   var n=0,i=0;(function next(){if(i>=todo.length){saveStore(a);done&&done(n);return}
-    var x=todo[i++];sendSale(cfg,x,'',function(r){if(r.ok){x.sent=true;n++}next()})})();
+    var x=todo[i++];sendSale(cfg,x,getPin(),function(r){if(r.ok){x.sent=true;n++}next()})})();
 }
 
 // SAP file in the same columns as the "Sales Physical" sheet (SAP_UPLOAD tab of the Excel template):

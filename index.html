@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css">
 <script src="qrcode.min.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </head>
 <body>
 <div class="wrap" id="app"><div class="card sub">Chargement… / Loading…</div></div>
@@ -27,8 +27,9 @@ function lock(err){
     var pin=document.getElementById('pin').value.trim(),m=document.getElementById('msg');if(!pin)return;
     m.className='msg';m.textContent='⏳ …';
     sendSale(C,{id:'S-PINCHECK',action:'check'},pin,function(r){
-      if(r.ok||(r.error&&!/^(PIN|NETWORK|NO_RECORDER)$/.test(r.error))){setPin(pin);start()}
-      else lock(r.error==='PIN'?'❌ PIN incorrect / Wrong PIN':'❌ Pas de réseau, réessayez / No network, try again')});
+      if(r.error==='PIN'){lock('❌ PIN incorrect / Wrong PIN');return}
+      // Network trouble: unlock anyway. The sheet still checks the PIN on every sale.
+      setPin(pin);start()});
   };
 }
 function product(){

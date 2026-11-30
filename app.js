@@ -8,26 +8,36 @@ function store(){try{return JSON.parse(localStorage.getItem('etg_sales')||'[]')}
 function saveStore(a){try{localStorage.setItem('etg_sales',JSON.stringify(a))}catch(e){}}
 function getPin(){try{return localStorage.getItem('etg_pin')||''}catch(e){return''}}
 function setPin(p){try{localStorage.setItem('etg_pin',p)}catch(e){}}
-var PAGE_VERSION=3;
+var PAGE_VERSION=4;
 // If the phone shows an old cached page, reload it once with a fresh address so staff always get the newest version.
 function loadConfig(){return fetch('products.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
   var u=new URL(location.href);
   if((d.pageVersion||0)>PAGE_VERSION&&u.searchParams.get('r')!==String(d.pageVersion)){u.searchParams.set('r',d.pageVersion);location.replace(u.toString());return new Promise(function(){})}
   return d})}
-// Send one sale to the Google Sheet recorder (Apps Script web app) by JSONP. cb({ok, error})
+// Send one sale to the Google Sheet recorder (Apps Script web app). cb({ok, error})
+// 1st try: plain fetch WITHOUT cookies (phones signed in to Google accounts otherwise get redirected to a sign-in page).
+// 2nd try: JSONP script tag. Generous timeouts for slow mobile networks.
 var _jp=0;
+function _q(sale,pin){return{pin:pin,id:sale.id||'',shop:sale.shop||'',date:sale.date||'',time:sale.time||'',code:sale.code||'',product:sale.product||'',qty:sale.qty||0,
+    unit:sale.unit||0,total:sale.total||0,ht:sale.ht||0,tva:sale.tva||0,waveId:sale.waveId||'',owner:sale.owner||'',
+    category:sale.category||'',auom:sale.auom||'',packConv:sale.packConv||1,stdSize:sale.stdSize||'',client:sale.client||'',action:sale.action||''}}
+function _qs(q){return Object.keys(q).map(function(k){return k+'='+encodeURIComponent(q[k])}).join('&')}
+function _jsonp(url,q,cb){
+  var name='_etgcb'+(++_jp)+Date.now(),done=false,s=document.createElement('script');
+  var t=setTimeout(function(){fin({ok:false,error:'NETWORK'})},30000);
+  function fin(r){if(done)return;done=true;clearTimeout(t);try{delete window[name]}catch(e){}s.remove();cb(r)}
+  window[name]=fin;q.callback=name;
+  s.src=url+'?'+_qs(q);s.onerror=function(){fin({ok:false,error:'NETWORK'})};
+  document.head.appendChild(s);
+}
 function sendSale(cfg,sale,pin,cb){
   if(!cfg.recorderUrl){cb({ok:false,error:'NO_RECORDER'});return}
-  var name='_etgcb'+(++_jp)+Date.now(),done=false,s=document.createElement('script');
-  var t=setTimeout(function(){fin({ok:false,error:'NETWORK'})},15000);
-  function fin(r){if(done)return;done=true;clearTimeout(t);try{delete window[name]}catch(e){}s.remove();cb(r)}
-  window[name]=fin;
-  var q={callback:name,pin:pin,id:sale.id,shop:sale.shop,date:sale.date,time:sale.time,code:sale.code,product:sale.product,qty:sale.qty,
-    unit:sale.unit,total:sale.total,ht:sale.ht,tva:sale.tva,waveId:sale.waveId||'',owner:sale.owner,
-    category:sale.category||'',auom:sale.auom||'',packConv:sale.packConv||1,stdSize:sale.stdSize||'',client:sale.client||'',action:sale.action||''};
-  s.src=cfg.recorderUrl+'?'+Object.keys(q).map(function(k){return k+'='+encodeURIComponent(q[k])}).join('&');
-  s.onerror=function(){fin({ok:false,error:'NETWORK'})};
-  document.head.appendChild(s);
+  var q=_q(sale,pin),done=false,ctl=window.AbortController?new AbortController():null;
+  var t=setTimeout(function(){ctl&&ctl.abort()},30000);
+  fetch(cfg.recorderUrl+'?'+_qs(q),{credentials:'omit',redirect:'follow',cache:'no-store',signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.text()})
+    .then(function(x){clearTimeout(t);var j=JSON.parse(x);if(!done){done=true;cb(j)}})
+    .catch(function(){clearTimeout(t);if(!done){done=true;_jsonp(cfg.recorderUrl,_q(sale,pin),cb)}});
 }
 function saleRow(x){return[x.shop,x.date,x.date.slice(0,7),x.code,x.product,x.qty,x.unit,x.total,x.ht,x.tva,'YES',x.waveId||'','','NO',x.time,x.id,x.owner,x.sent?'YES':'NO']}
 // Retry sales that were saved on the phone but not yet in the sheet.

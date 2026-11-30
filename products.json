@@ -9,7 +9,11 @@
       "name": "GUMBOOT 1.5KGS",
       "pack": "1 pair",
       "price": 3000,
-      "tva": true
+      "tva": true,
+      "category": "EIHL Others",
+      "auom": "EA",
+      "packConv": 1,
+      "stdSize": "1.5 KG"
     }
   ],
   "shop": {
@@ -17,5 +21,19 @@
     "name": "Showroom 1"
   },
   "recorderUrl": "",
-  "sheetUrl": "https://docs.google.com/spreadsheets/d/1S8jAeTGTd1_uoAtfWx4UEEfEWWIoGD4G_xVVq73lxJs/edit"
+  "sheetUrl": "https://docs.google.com/spreadsheets/d/1S8jAeTGTd1_uoAtfWx4UEEfEWWIoGD4G_xVVq73lxJs/edit",
+  "shops": {
+    "S01": {
+      "name": "Showroom 1",
+      "sapName": "SHOWROOM 1"
+    },
+    "S02": {
+      "name": "Showroom 2",
+      "sapName": "SHOWROOM 2"
+    },
+    "S03": {
+      "name": "Showroom 3",
+      "sapName": "SHOWROOM 3"
+    }
+  }
 }

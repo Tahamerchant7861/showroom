@@ -56,7 +56,8 @@ function confirmPaid(t,needPin){
   var d=new Date(),s=splitTTC(t,P.tva,C.tvaRate);
   var sale={id:'S-'+SHOP+'-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'-'+Math.floor(100+Math.random()*900),
     shop:SHOP,date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),time:pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()),
-    code:P.code,product:P.name,qty:qty,unit:P.price,total:t,ht:s.ht,tva:s.tva,waveId:document.getElementById('wid').value.trim(),owner:C.owner,sent:false};
+    code:P.code,product:P.name,qty:qty,unit:P.price,total:t,ht:s.ht,tva:s.tva,waveId:document.getElementById('wid').value.trim(),owner:C.owner,sent:false,
+    category:P.category||'',auom:P.auom||'EA',packConv:P.packConv||1,stdSize:P.stdSize||P.pack||'',client:(C.shops&&C.shops[SHOP]&&C.shops[SHOP].sapName)||SHOP};
   if(!needPin){keep(sale);done(sale,'phone');return}
   btn.disabled=true;btn.textContent='⏳ …';msg.textContent='';
   sendSale(C,sale,pin,function(r){

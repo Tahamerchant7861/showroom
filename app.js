@@ -18,7 +18,8 @@ function sendSale(cfg,sale,pin,cb){
   function fin(r){if(done)return;done=true;clearTimeout(t);try{delete window[name]}catch(e){}s.remove();cb(r)}
   window[name]=fin;
   var q={callback:name,pin:pin,id:sale.id,shop:sale.shop,date:sale.date,time:sale.time,code:sale.code,product:sale.product,qty:sale.qty,
-    unit:sale.unit,total:sale.total,ht:sale.ht,tva:sale.tva,waveId:sale.waveId||'',owner:sale.owner};
+    unit:sale.unit,total:sale.total,ht:sale.ht,tva:sale.tva,waveId:sale.waveId||'',owner:sale.owner,
+    category:sale.category||'',auom:sale.auom||'',packConv:sale.packConv||1,stdSize:sale.stdSize||'',client:sale.client||''};
   s.src=cfg.recorderUrl+'?'+Object.keys(q).map(function(k){return k+'='+encodeURIComponent(q[k])}).join('&');
   s.onerror=function(){fin({ok:false,error:'NETWORK'})};
   document.head.appendChild(s);
@@ -30,4 +31,23 @@ function resendPending(cfg,done){
   if(!cfg.recorderUrl||!pin||!todo.length){done&&done(0);return}
   var n=0,i=0;(function next(){if(i>=todo.length){saveStore(a);done&&done(n);return}
     var x=todo[i++];sendSale(cfg,x,pin,function(r){if(r.ok){x.sent=true;n++}next()})})();
+}
+
+// SAP file in the same columns as the "Sales Physical" sheet (SAP_UPLOAD tab of the Excel template):
+// one line per shop + product for the day. Rate and Price are excl. TVA, like SAP Amount in LC.
+var SAP_HEAD=['Product Category : ','ClientName:','Date','Month','ProductName:','ProductCode:','No.Bages/Boxes','PackSizeConversion:','Product Standard Size: ','QtyInKg/LT/EA/MT:','AUOM','QtyInMt','VEHICLE NO.','BonDSortie:','DeliveryNote:GRN','Sales order','Depot','Rate','Price','SalesInvoiceNumber','Remarks','IVC Remarks '];
+var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function sapLines(sales,cfg){
+  var g={},order=[];
+  sales.forEach(function(x){var k=x.shop+'|'+x.code;if(!g[k]){g[k]={x:x,qty:0,ht:0,tva:0,ttc:0};order.push(k)}g[k].qty+=x.qty;g[k].ht+=x.ht;g[k].tva+=x.tva;g[k].ttc+=x.total});
+  return order.map(function(k){var a=g[k],x=a.x,conv=Number(x.packConv)||1,au=String(x.auom||'EA').toUpperCase(),q=a.qty*conv;
+    var shop=(cfg&&cfg.shops&&cfg.shops[x.shop])||{};
+    var mt=au==='MT'?q:(au==='KG'||au==='L'?q/1000:q);
+    return[x.category||'',x.client||shop.sapName||x.shop,x.date,MONTHS[+x.date.slice(5,7)-1],x.product,x.code,a.qty,conv,x.stdSize||'',q,au,mt,'','','','',(shop.name||x.shop),
+      q?Math.round(a.ht/q*100)/100:0,a.ht,'','Showroom daily consolidated sale',''];});
+}
+function csvDownload(head,rows,name){
+  var lines=[head].concat(rows).map(function(a){return a.map(function(v){v=String(v==null?'':v);return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')});
+  var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
 }

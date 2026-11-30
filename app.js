@@ -19,7 +19,7 @@ function sendSale(cfg,sale,pin,cb){
   window[name]=fin;
   var q={callback:name,pin:pin,id:sale.id,shop:sale.shop,date:sale.date,time:sale.time,code:sale.code,product:sale.product,qty:sale.qty,
     unit:sale.unit,total:sale.total,ht:sale.ht,tva:sale.tva,waveId:sale.waveId||'',owner:sale.owner,
-    category:sale.category||'',auom:sale.auom||'',packConv:sale.packConv||1,stdSize:sale.stdSize||'',client:sale.client||''};
+    category:sale.category||'',auom:sale.auom||'',packConv:sale.packConv||1,stdSize:sale.stdSize||'',client:sale.client||'',action:sale.action||''};
   s.src=cfg.recorderUrl+'?'+Object.keys(q).map(function(k){return k+'='+encodeURIComponent(q[k])}).join('&');
   s.onerror=function(){fin({ok:false,error:'NETWORK'})};
   document.head.appendChild(s);
@@ -27,10 +27,10 @@ function sendSale(cfg,sale,pin,cb){
 function saleRow(x){return[x.shop,x.date,x.date.slice(0,7),x.code,x.product,x.qty,x.unit,x.total,x.ht,x.tva,'YES',x.waveId||'','','NO',x.time,x.id,x.owner,x.sent?'YES':'NO']}
 // Retry sales that were saved on the phone but not yet in the sheet.
 function resendPending(cfg,done){
-  var a=store(),pin=getPin(),todo=a.filter(function(x){return!x.sent});
-  if(!cfg.recorderUrl||!pin||!todo.length){done&&done(0);return}
+  var a=store(),todo=a.filter(function(x){return!x.sent});
+  if(!cfg.recorderUrl||!todo.length){done&&done(0);return}
   var n=0,i=0;(function next(){if(i>=todo.length){saveStore(a);done&&done(n);return}
-    var x=todo[i++];sendSale(cfg,x,pin,function(r){if(r.ok){x.sent=true;n++}next()})})();
+    var x=todo[i++];sendSale(cfg,x,'',function(r){if(r.ok){x.sent=true;n++}next()})})();
 }
 
 // SAP file in the same columns as the "Sales Physical" sheet (SAP_UPLOAD tab of the Excel template):

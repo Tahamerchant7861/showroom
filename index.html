@@ -25,56 +25,54 @@ function product(){
   '<tr class="total"><td>💰 TTC</td><td class="r">'+fmt(t)+'</td></tr></table></div>'+
   '<div class="card"><div class="sub">🔢 Quantité / Quantity</div><div class="qty"><button id="m" aria-label="moins">−</button><div class="n">'+qty+'</div><button id="pl" aria-label="plus">+</button></div></div>'+
   '<button class="btn wave" id="pay">📱 PAYER / PAY · Wave</button>'+
-  '<div class="center"><a class="ghost" href="sales.html">📋 Ventes du jour / Today\'s sales</a></div>';
+  '';
   document.getElementById('m').onclick=function(){qty=Math.max(1,qty-1);product()};
   document.getElementById('pl').onclick=function(){qty=Math.min(999,qty+1);product()};
   document.getElementById('pay').onclick=pay;
   window.scrollTo(0,0);
 }
+function newSale(t){
+  var d=new Date(),s=splitTTC(t,P.tva,C.tvaRate);
+  return {id:'S-'+SHOP+'-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'-'+Math.floor(100+Math.random()*900),
+    shop:SHOP,date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),time:pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()),
+    code:P.code,product:P.name,qty:qty,unit:P.price,total:t,ht:s.ht,tva:s.tva,waveId:'',owner:C.owner,sent:false,
+    category:P.category||'',auom:P.auom||'EA',packConv:P.packConv||1,stdSize:P.stdSize||P.pack||'',client:(C.shops&&C.shops[SHOP]&&C.shops[SHOP].sapName)||SHOP};
+}
+// Customer pressed Pay: the sale goes to the shared sheet as TO CHECK, then Wave opens.
 function pay(){
-  var t=P.price*qty, needPin=!!C.recorderUrl;
-  app.innerHTML='<div class="wavepage"><div style="font-weight:700">🌊 Client : scannez pour payer / Customer: scan to pay</div>'+
-  '<div class="amt">'+fmt(t)+'</div><div id="qr"></div>'+
-  '<div class="sub" style="color:#00435a">'+esc(P.name)+' × '+qty+'</div>'+
-  '<a class="btn dark" style="margin-top:10px" href="'+waveUrl(t)+'">📱 Ouvrir Wave sur ce téléphone / Open Wave here</a></div>'+
-  '<div class="card"><div style="font-weight:800;font-size:18px">👤 Personnel / Staff</div>'+
-  '<div class="sub">Vérifiez l\'argent dans Wave Business, puis confirmez. / Check the money in Wave Business, then confirm.</div>'+
-  '<label class="f" for="wid">ID transaction Wave (si possible) / Wave transaction ID (optional)</label><input class="f" id="wid" autocomplete="off" placeholder="T_...">'+
-  (needPin?'<label class="f" for="pin">🔑 Code PIN</label><input class="f" id="pin" type="password" inputmode="numeric" autocomplete="off" value="'+esc(getPin())+'">':'')+
-  '<div class="msg" id="msg"></div>'+
-  '<button class="btn green" id="yes">✅ OUI, paiement reçu / YES, payment received</button>'+
-  '<button class="btn red" id="no">❌ Non payé / Not paid</button></div>';
+  var t=P.price*qty,sale=newSale(t),btn=document.getElementById('pay');
+  btn.disabled=true;btn.textContent='⏳ …';
+  sendSale(C,sale,'',function(r){if(r.ok)sale.sent=true;keep(sale);wave(sale)});
+}
+function wave(sale){
+  var t=sale.total;
+  app.innerHTML='<div class="wavepage"><div style="font-weight:700">🌊 Payer avec Wave / Pay with Wave</div>'+
+  '<div class="amt">'+fmt(t)+'</div><div class="sub" style="color:#00435a">'+esc(sale.product)+' × '+sale.qty+' · '+esc(C.owner)+'</div>'+
+  '<a class="btn dark" style="margin-top:12px" href="'+waveUrl(t)+'">📱 Ouvrir Wave et payer / Open Wave and pay</a>'+
+  '<div class="sub" style="color:#00435a;margin-top:6px">Montant à payer / Amount to pay: <b>'+fmt(t)+'</b></div></div>'+
+  '<div class="card center"><div class="sub">📷 Autre téléphone ? Scannez / Other phone? Scan:</div><div id="qr"></div></div>'+
+  '<div class="card"><div class="sub">Réf. / Ref: '+esc(sale.id)+'</div>'+
+  '<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">👤 Personnel seulement / Staff only</summary>'+
+  '<label class="f" for="wid">ID transaction Wave / Wave transaction ID</label><input class="f" id="wid" autocomplete="off" placeholder="T_...">'+
+  '<label class="f" for="pin">🔑 PIN</label><input class="f" id="pin" type="password" inputmode="numeric" autocomplete="off" value="'+esc(getPin())+'">'+
+  '<div class="msg" id="msg"></div><button class="btn green" id="yes">✅ Paiement reçu / Payment received</button></details></div>';
   new QRCode(document.getElementById('qr'),{text:waveUrl(t),width:460,height:460,correctLevel:QRCode.CorrectLevel.M});
-  document.getElementById('no').onclick=function(){qty=1;product()};
-  document.getElementById('yes').onclick=function(){confirmPaid(t,needPin)};
+  document.getElementById('yes').onclick=function(){
+    var msg=document.getElementById('msg'),pin=document.getElementById('pin').value.trim();
+    if(!pin){msg.className='msg err';msg.textContent='Entrez le PIN / Enter the PIN';return}
+    var c={id:sale.id,action:'confirm',waveId:document.getElementById('wid').value.trim(),shop:'',date:'',time:'',code:'',product:'',qty:0,unit:0,total:0,ht:0,tva:0,owner:''};
+    sendSale(C,c,pin,function(r){
+      if(r.ok){setPin(pin);done(sale)}
+      else{msg.className='msg err';msg.textContent=r.error==='PIN'?'❌ PIN incorrect / Wrong PIN':'❌ Pas envoyé, réessayez / Not sent, try again'}});
+  };
   window.scrollTo(0,0);
 }
-function confirmPaid(t,needPin){
-  var msg=document.getElementById('msg'),btn=document.getElementById('yes');
-  var pin=needPin?document.getElementById('pin').value.trim():'';
-  if(needPin&&!pin){msg.className='msg err';msg.textContent='Entrez le PIN / Enter the PIN';return}
-  var d=new Date(),s=splitTTC(t,P.tva,C.tvaRate);
-  var sale={id:'S-'+SHOP+'-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'-'+Math.floor(100+Math.random()*900),
-    shop:SHOP,date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),time:pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()),
-    code:P.code,product:P.name,qty:qty,unit:P.price,total:t,ht:s.ht,tva:s.tva,waveId:document.getElementById('wid').value.trim(),owner:C.owner,sent:false,
-    category:P.category||'',auom:P.auom||'EA',packConv:P.packConv||1,stdSize:P.stdSize||P.pack||'',client:(C.shops&&C.shops[SHOP]&&C.shops[SHOP].sapName)||SHOP};
-  if(!needPin){keep(sale);done(sale,'phone');return}
-  btn.disabled=true;btn.textContent='⏳ …';msg.textContent='';
-  sendSale(C,sale,pin,function(r){
-    if(r.ok){setPin(pin);sale.sent=true;keep(sale);done(sale,'sheet');return}
-    if(r.error==='PIN'){btn.disabled=false;btn.textContent='✅ OUI, paiement reçu / YES, payment received';msg.className='msg err';msg.textContent='❌ PIN incorrect / Wrong PIN';return}
-    setPin(pin);keep(sale);done(sale,'phone');
-  });
-}
 function keep(sale){var a=store();a.unshift(sale);saveStore(a)}
-function done(sale,where){
+function done(sale){
   app.innerHTML='<div class="card center"><div class="big okc">✅</div><div class="pname okc">PAYÉ / PAID</div>'+
   '<div class="sub">'+esc(sale.product)+' × '+sale.qty+'</div><div style="font-size:30px;font-weight:800;margin:6px 0">'+fmt(sale.total)+'</div>'+
-  '<div class="sub">HT '+fmt(sale.ht)+' · TVA '+fmt(sale.tva)+'</div>'+
-  '<div class="msg '+(where==='sheet'?'okc':'err')+'">'+(where==='sheet'?'📗 Enregistré dans le fichier / Saved to the sales sheet':'📱 Enregistré sur ce téléphone / Saved on this phone'+(C.recorderUrl?' · envoi plus tard / will send later':''))+'</div>'+
-  '<div class="sub">'+esc(sale.id)+'</div></div>'+
-  '<button class="btn wave" id="again">➕ Nouvelle vente / New sale</button>'+
-  '<a class="btn dark" href="sales.html">📋 Ventes du jour / Today\'s sales</a>';
+  '<div class="msg okc">📗 Confirmé dans le fichier / Confirmed in the sales sheet</div><div class="sub">'+esc(sale.id)+'</div></div>'+
+  '<button class="btn wave" id="again">➕ Nouvelle vente / New sale</button>';
   document.getElementById('again').onclick=function(){qty=1;product()};
 }
 loadConfig().then(function(d){

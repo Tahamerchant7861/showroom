@@ -8,7 +8,12 @@ function store(){try{return JSON.parse(localStorage.getItem('etg_sales')||'[]')}
 function saveStore(a){try{localStorage.setItem('etg_sales',JSON.stringify(a))}catch(e){}}
 function getPin(){try{return localStorage.getItem('etg_pin')||''}catch(e){return''}}
 function setPin(p){try{localStorage.setItem('etg_pin',p)}catch(e){}}
-function loadConfig(){return fetch('products.json',{cache:'no-store'}).then(function(r){return r.json()})}
+var PAGE_VERSION=3;
+// If the phone shows an old cached page, reload it once with a fresh address so staff always get the newest version.
+function loadConfig(){return fetch('products.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+  var u=new URL(location.href);
+  if((d.pageVersion||0)>PAGE_VERSION&&u.searchParams.get('r')!==String(d.pageVersion)){u.searchParams.set('r',d.pageVersion);location.replace(u.toString());return new Promise(function(){})}
+  return d})}
 // Send one sale to the Google Sheet recorder (Apps Script web app) by JSONP. cb({ok, error})
 var _jp=0;
 function sendSale(cfg,sale,pin,cb){

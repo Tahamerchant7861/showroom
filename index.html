@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css">
 <script src="qrcode.min.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </head>
 <body>
 <div class="wrap" id="app"><div class="card sub">Chargement… / Loading…</div></div>
@@ -90,16 +90,28 @@ function done(sale,ok){
   '<button class="btn wave" id="again">➕ Nouvelle vente / New sale</button>';
   document.getElementById('again').onclick=function(){qty=1;product()};
 }
+// Prices come LIVE from the PRODUCTS tab of the Google Sheet (column G = price TTC, H = TVA YES/NO, I = show in shop).
+// Change a price there and the next scan shows it. The last list is kept on the phone in case the network is down.
+var CODE='';
+function cachedProducts(){try{return JSON.parse(localStorage.getItem('etg_products')||'null')}catch(e){return null}}
 function start(){
   if(!getPin()){lock();return}
   resendPending(C);
-  if(!P){app.innerHTML='<div class="card"><div class="msg err">Produit introuvable / Product not found</div></div><a class="btn dark" href="sales.html">📋 Ventes / Sales</a>';return}
-  product();
+  app.innerHTML='<div class="card sub">⏳ Prix… / Prices…</div>';
+  sendSale(C,{id:'S-PRODUCTS',action:'products'},getPin(),function(r){
+    var list=null;
+    if(r.ok&&r.products){list=r.products;try{localStorage.setItem('etg_products',JSON.stringify(list))}catch(e){}}
+    else if(r.error==='PIN'){setPin('');lock('❌ PIN changé, entrez le nouveau / PIN changed, enter the new one');return}
+    else list=cachedProducts()||C.products;
+    P=list.filter(function(x){return String(x.code)===CODE})[0];
+    if(!P){app.innerHTML='<div class="card"><div class="msg err">Produit introuvable ou sans prix dans le fichier<br>Product not found or no price in the sheet</div><div class="sub">'+esc(CODE)+'</div></div><a class="btn dark" href="sales.html">📋 Ventes / Sales</a>';return}
+    product();
+  });
 }
 loadConfig().then(function(d){
   C=d;SHOP=qp('s')||(d.shop&&d.shop.code)||'S01';
   var c=qp('p')||decodeURIComponent(location.hash.slice(1)).replace(/^p-/,'');
-  P=d.products.filter(function(x){return x.code===c})[0];
+  CODE=c;
   start();
 }).catch(function(){app.innerHTML='<div class="card msg err">Erreur réseau / Network error. Réessayez / Try again.</div>'});
 </script>

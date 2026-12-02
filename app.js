@@ -8,7 +8,7 @@ function store(){try{return JSON.parse(localStorage.getItem('etg_sales')||'[]')}
 function saveStore(a){try{localStorage.setItem('etg_sales',JSON.stringify(a))}catch(e){}}
 function getPin(){try{return localStorage.getItem('etg_pin')||''}catch(e){return''}}
 function setPin(p){try{localStorage.setItem('etg_pin',p)}catch(e){}}
-var PAGE_VERSION=4;
+var PAGE_VERSION=5;
 // If the phone shows an old cached page, reload it once with a fresh address so staff always get the newest version.
 function loadConfig(){return fetch('products.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
   var u=new URL(location.href);
